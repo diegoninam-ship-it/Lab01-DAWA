@@ -1,14 +1,6 @@
 import readline from "readline";
+import { agregarTarea, listarTareas, marcarCompletada, listarPorCategoria } from "./tareas.js";
 
-// Estructuras de datos (del Paso 2)
-let tareas = [];
-let categorias = {
-  Estudio: [],
-  Trabajo: [],
-  Personal: []
-};
-
-// Interfaz de lectura/escritura en consola
 const rl = readline.createInterface({
   input: process.stdin,
   output: process.stdout
@@ -28,19 +20,19 @@ function mostrarMenu() {
 function manejarOpcion(opcion) {
   switch (opcion.trim()) {
     case "1":
-      agregarTarea();
+      pedirNuevaTarea();
       return;
     case "2":
-      listarTareas(false);
+      mostrarListado(false); // pendientes
       break;
     case "3":
-      listarTareas(true);
+      mostrarListado(true); // completadas
       break;
     case "4":
-      marcarCompletada();
+      pedirIdParaCompletar();
       return;
     case "5":
-      listarPorCategoria();
+      pedirCategoria();
       return;
     case "6":
       console.log("¡Hasta luego!");
@@ -52,39 +44,25 @@ function manejarOpcion(opcion) {
   mostrarMenu();
 }
 
-function agregarTarea() {
+function pedirNuevaTarea() {
   rl.question("Título de la tarea: ", (titulo) => {
     rl.question("Descripción: ", (descripcion) => {
       rl.question("Categoría (Estudio/Trabajo/Personal): ", (categoria) => {
-        categoria = categoria.trim();
+        const resultado = agregarTarea(titulo, descripcion, categoria);
 
-        // Validamos que la categoría exista en nuestro diccionario
-        if (!categorias.hasOwnProperty(categoria)) {
-          console.log(`Categoría no válida. Usa: ${Object.keys(categorias).join(", ")}`);
-          mostrarMenu();
-          return;
+        if (resultado.error) {
+          console.log(resultado.error);
+        } else {
+          console.log(`✅ Tarea "${resultado.tarea.titulo}" agregada con id ${resultado.tarea.id}.`);
         }
-
-        const nuevaTarea = {
-          id: tareas.length + 1,
-          titulo: titulo.trim(),
-          descripcion: descripcion.trim(),
-          categoria: categoria,
-          completada: false
-        };
-
-        tareas.push(nuevaTarea);
-        categorias[categoria].push(nuevaTarea.id);
-
-        console.log(`✅ Tarea "${nuevaTarea.titulo}" agregada con id ${nuevaTarea.id}.`);
         mostrarMenu();
       });
     });
   });
 }
 
-function listarTareas(filtroCompletada) {
-  const filtradas = tareas.filter((t) => t.completada === filtroCompletada);
+function mostrarListado(filtroCompletada) {
+  const filtradas = listarTareas(filtroCompletada);
 
   if (filtradas.length === 0) {
     console.log("No hay tareas en este estado.");
@@ -98,55 +76,36 @@ function listarTareas(filtroCompletada) {
   });
 }
 
-function marcarCompletada() {
+function pedirIdParaCompletar() {
   rl.question("Ingresa el id de la tarea a completar: ", (idIngresado) => {
-    const id = parseInt(idIngresado.trim());
+    const resultado = marcarCompletada(idIngresado);
 
-    const tarea = tareas.find((t) => t.id === id);
-
-    if (!tarea) {
-      console.log(`No existe ninguna tarea con id ${id}.`);
-      mostrarMenu();
-      return;
+    if (resultado.error) {
+      console.log(resultado.error);
+    } else if (resultado.yaCompletada) {
+      console.log(`La tarea "${resultado.tarea.titulo}" ya estaba completada.`);
+    } else {
+      console.log(`✅ Tarea "${resultado.tarea.titulo}" marcada como completada.`);
     }
-
-    if (tarea.completada) {
-      console.log(`La tarea "${tarea.titulo}" ya estaba completada.`);
-      mostrarMenu();
-      return;
-    }
-
-    tarea.completada = true;
-    console.log(`✅ Tarea "${tarea.titulo}" marcada como completada.`);
     mostrarMenu();
   });
 }
 
-function listarPorCategoria() {
-  rl.question(`Categoría (${Object.keys(categorias).join(", ")}): `, (categoria) => {
-    categoria = categoria.trim();
+function pedirCategoria() {
+  rl.question("Categoría (Estudio, Trabajo, Personal): ", (categoria) => {
+    const resultado = listarPorCategoria(categoria);
 
-    if (!categorias.hasOwnProperty(categoria)) {
-      console.log(`Categoría no válida. Usa: ${Object.keys(categorias).join(", ")}`);
-      mostrarMenu();
-      return;
+    if (resultado.error) {
+      console.log(resultado.error);
+    } else if (resultado.vacio) {
+      console.log(`No hay tareas en la categoría "${resultado.categoria}".`);
+    } else {
+      console.log(`\n--- Tareas en "${resultado.categoria}" ---`);
+      resultado.tareasDeCategoria.forEach((t) => {
+        const estado = t.completada ? "Completada" : "Pendiente";
+        console.log(`[${t.id}] ${t.titulo} - ${estado}`);
+      });
     }
-
-    const idsDeLaCategoria = categorias[categoria];
-
-    if (idsDeLaCategoria.length === 0) {
-      console.log(`No hay tareas en la categoría "${categoria}".`);
-      mostrarMenu();
-      return;
-    }
-
-    console.log(`\n--- Tareas en "${categoria}" ---`);
-    idsDeLaCategoria.forEach((id) => {
-      const tarea = tareas.find((t) => t.id === id);
-      const estado = tarea.completada ? "Completada" : "Pendiente";
-      console.log(`[${tarea.id}] ${tarea.titulo} - ${estado}`);
-    });
-
     mostrarMenu();
   });
 }
